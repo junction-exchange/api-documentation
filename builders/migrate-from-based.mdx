@@ -1,0 +1,77 @@
+---
+title: "Migrate from based.one"
+description: "Drop-in migration path for integrations already targeting based.one's builder API."
+---
+
+Junction's Builders API was designed for **shape-compatibility** with
+based.one's `/api/builders/referrals/[code]` surface. Existing clients
+typically need a one-line change.
+
+## What stays the same
+
+- Header-based auth (`x-api-key`).
+- Path convention (`/referrals/{code}`, `/referrals/volume_30d/{code}`,
+  `/referrals/{code}/user/{address}`).
+- Query parameters (`sortBy`, `sortDirection`, `tier`).
+- Response envelope (`{ success, data: { referralCode, referralOwner,
+  referrals[], summary, … } }`).
+- Tier model and default commission rates (60% / 12% / 4%).
+
+## What's different
+
+| Capability | based.one | Junction |
+| --- | --- | --- |
+| Base URL | `https://app.based.one/api/builders/referrals` | `https://services.junction.exchange/builders/referrals` |
+| Summary-only endpoint | — | `GET /referrals/{code}/summary` |
+| OpenAPI 3.1 spec | — | [openapi.json](https://junction.exchange/openapi.json) (tag `builders`) |
+| MCP server tools for agents | — | [server-card.json](https://junction.exchange/.well-known/mcp/server-card.json) |
+| Scope | Hyperliquid only | Hyperliquid perps + spot **and** cross-chain LiFi swaps |
+| `volume_30d` freshness | Rolling 30-day aggregate | Cumulative with `period.days = 30` stamp today; period-scoped aggregation is on the roadmap (called out in `meta.notes`). |
+| Entry `referreeCode` | — | Exposed on every entry for audit / dedup. |
+| XP fields (`swapXp`, `referralXp`, `totalXp`) | — | Exposed on every entry. |
+
+## Migration checklist
+
+1. Replace the base URL:
+
+   ```diff
+   - https://app.based.one/api/builders/referrals
+   + https://services.junction.exchange/builders/referrals
+   ```
+
+2. Swap the API key for the Junction-issued one.
+3. Re-run your existing test suite — if you only read documented fields
+   (`address`, `tier`, `totalTraded`, `builderFees`, `commissionEarned`,
+   `commissionRate`, `registrationDate`), no code change is needed.
+4. If you relied on true 30-day figures for aggregate endpoints, move
+   those calculations to the per-user endpoint
+   (`/referrals/{code}/user/{address}?days=30`) which consumes the real
+   Hyperliquid fills stream.
+5. Optional: ingest the new XP fields into your dashboard if you surface
+   Junction XP to your users.
+
+## Side-by-side request
+
+```bash
+# based.one
+curl "https://app.based.one/api/builders/referrals/ABC123" \
+  -H "x-api-key: $BASED_KEY"
+
+# Junction — identical shape, different base URL
+curl "https://services.junction.exchange/builders/referrals/ABC123" \
+  -H "x-api-key: $JXN_KEY"
+```
+
+## Keep both in production
+
+Clients that want to stay multi-provider can keep the same request builder
+and switch the base URL via config:
+
+```typescript
+const BASE_URL = process.env.BUILDERS_PROVIDER === 'junction'
+  ? 'https://services.junction.exchange/builders'
+  : 'https://app.based.one/api/builders'
+```
+
+The returned `success`, `data.referrals[].*`, and `summary.*` fields are
+shape-compatible.

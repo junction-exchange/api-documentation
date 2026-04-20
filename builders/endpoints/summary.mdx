@@ -1,0 +1,52 @@
+---
+title: "Summary"
+description: "Lightweight aggregate-only view of a referral code, ideal for dashboard widgets."
+openapi: "GET /builders/referrals/{code}/summary"
+---
+
+Returns the `summary` block of
+[`GET /referrals/{code}`](/builders/endpoints/list-referrals) without the
+full referral list. Use it when you only need tier counts and totals —
+payload is orders of magnitude smaller, making it safe to poll every few
+seconds.
+
+## Example request
+
+```bash
+curl https://services.junction.exchange/builders/referrals/ABC123/summary \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+## Example response
+
+```json
+{
+  "success": true,
+  "data": {
+    "referralCode": "ABC123",
+    "referralOwner": { "address": "0x…", "code": "ABC123" },
+    "summary": {
+      "tier1Count": 15,
+      "tier2Count": 8,
+      "tier3Count": 3,
+      "totalTier1Commission": 2450.75,
+      "totalTier2Commission": 245.30,
+      "totalTier3Commission": 48.15,
+      "totalVolume": 41200.12,
+      "totalCommission": 2744.20,
+      "commissionRates": { "tier1": 60, "tier2": 12, "tier3": 4 }
+    },
+    "generatedAt": "2026-04-18T12:34:56.000Z"
+  }
+}
+```
+
+<Note>
+This endpoint is Junction-specific — based.one does not expose an
+equivalent shortcut.
+</Note>
+
+## See also
+
+- [List referrals](/builders/endpoints/list-referrals)
+- [Commissions](/builders/commissions)

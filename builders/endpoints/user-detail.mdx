@@ -1,0 +1,121 @@
+---
+title: "Referred user detail"
+description: "Cumulative stats, asset-level breakdown, and Hyperliquid trade list for a single referred user."
+openapi: "GET /builders/referrals/{code}/user/{address}"
+---
+
+Returns detailed trading data for a single referred user (`address`) under
+referral code `code`. The `summary` block reflects the selected window
+(default 30 days); the `trades` array lists individual Hyperliquid fills
+within that window.
+
+## Example request
+
+<CodeGroup>
+```bash curl
+curl "https://services.junction.exchange/builders/referrals/ABC123/user/0xabc…?days=30" \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+```typescript TypeScript
+const qs = new URLSearchParams({ days: '30' })
+const res = await fetch(
+  `https://services.junction.exchange/builders/referrals/ABC123/user/0xabc…?${qs}`,
+  { headers: { 'x-api-key': process.env.JXN_API_KEY! } },
+)
+const body = await res.json()
+```
+
+```python Python
+import os, requests
+
+r = requests.get(
+    "https://services.junction.exchange/builders/referrals/ABC123/user/0xabc…",
+    params={"days": 30},
+    headers={"x-api-key": os.environ["JXN_API_KEY"]},
+    timeout=10,
+)
+body = r.json()
+```
+</CodeGroup>
+
+## Example response
+
+```json
+{
+  "success": true,
+  "data": {
+    "referralCode": "ABC123",
+    "referralOwner": { "address": "0x…", "code": "ABC123" },
+    "user": {
+      "address": "0xabcdef1234567890abcdef1234567890abcdef12",
+      "registrationDate": "2026-01-15T10:30:00.000Z",
+      "tier": 1,
+      "commissionRate": 60
+    },
+    "period": {
+      "type": "rolling_days",
+      "days": 30,
+      "startDate": "2026-03-19T12:34:56.000Z",
+      "endDate":   "2026-04-18T12:34:56.000Z"
+    },
+    "summary": {
+      "totalVolume": 2450.75,
+      "totalBuilderFees": 1.2254,
+      "totalCommission": 0.7352,
+      "tradeCount": 15,
+      "assetBreakdown": {
+        "BTC": { "volume": 1500.50, "builderFees": 0.7503, "commission": 0.4502, "tradeCount": 8 },
+        "ETH": { "volume":  950.25, "builderFees": 0.4751, "commission": 0.2851, "tradeCount": 7 }
+      }
+    },
+    "trades": [
+      {
+        "source": "hyperliquid",
+        "tradeTime": "2026-04-18T01:30:00.000Z",
+        "volume": 250.50,
+        "builderFee": 0.1253,
+        "commissionEarned": 0.0752,
+        "coin": "BTC",
+        "side": "B"
+      }
+    ],
+    "meta": {
+      "notes": [
+        "Trades sourced from Hyperliquid `userFillsByTime` info endpoint.",
+        "Builder fees are estimated assuming the default Junction builder fee (0.05% perps)."
+      ],
+      "generatedAt": "2026-04-18T12:34:56.000Z"
+    }
+  }
+}
+```
+
+## Path parameters
+
+| Name | Format |
+| --- | --- |
+| `code` | 6-char `[A-Z0-9]{6}` referral code. |
+| `address` | 0x-prefixed 40-hex EVM address. |
+
+## Query parameters
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `days` | integer | `30` | Window length (1 – 365). Ignored when `includeAllTime=true`. |
+| `includeAllTime` | boolean | `false` | Set to `true` to pull up to 365 days. |
+
+## Notes
+
+- `trades[].side` matches Hyperliquid's convention: `"B"` for buy/long,
+  `"A"` for sell/short.
+- `summary.totalBuilderFees` and `summary.totalCommission` are in USD and
+  rounded to 6 decimals; `totalVolume` is rounded to 2 decimals.
+- A successful response with an empty `trades` array means the user
+  exists under this code but had no Hyperliquid activity in the window.
+
+## Errors
+
+- `403 user_not_referral` — `address` is not a tier 1/2/3 of `code`.
+- `400 invalid_address` — malformed 0x address.
+- `400 invalid_referral_code` — malformed code.

@@ -1,0 +1,53 @@
+---
+title: "Errors"
+description: "Stable error codes returned by the Builders API."
+---
+
+All error responses follow the same envelope:
+
+```json
+{
+  "success": false,
+  "error": "Human-readable message",
+  "code": "machine_readable_code"
+}
+```
+
+Inspect `code` first — `error` is localized and may change without notice.
+
+## Codes
+
+| HTTP | `code` | Meaning | Suggested action |
+| --- | --- | --- | --- |
+| 400 | `invalid_referral_code` | `code` is not a valid 6-char `[A-Z0-9]{6}` string. | Validate input client-side before calling. |
+| 400 | `invalid_address` | `address` path param is not a valid 0x-prefixed 40-hex EVM address. | Check case and length. |
+| 401 | `invalid_api_key` | Missing, malformed, or expired `x-api-key`. | Rotate key via the contact form. |
+| 403 | `user_not_referral` | The address exists but is not a tier 1/2/3 of `code`. | Confirm the correct referral code. |
+| 404 | `referral_code_not_found` | The referral code is syntactically valid but unknown. | Confirm you typed your own code. |
+| 429 | *(no code, rate limiter returns plain text)* | Too many requests. | Read `Retry-After`; back off exponentially. |
+| 500 | `internal_error` | Unhandled server error. | Retry once; contact support if it persists. |
+| 502 | `upstream_unavailable` | Junction's referral service or Hyperliquid info endpoint is down. | Back off (5–30 s); retry with jitter. |
+
+## Retriable codes
+
+Errors marked retriable in other Junction APIs:
+
+- `internal_error` — retry once after a short delay.
+- `upstream_unavailable` — retry with exponential backoff and jitter.
+
+The rest (`invalid_*`, `user_not_referral`, `referral_code_not_found`) are
+**not** retriable — fix the input before retrying.
+
+## Example
+
+```bash
+curl -i "https://services.junction.exchange/builders/referrals/ABC123/user/0x0" \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+```http
+HTTP/2 400
+content-type: application/json
+
+{"success":false,"error":"Invalid address","code":"invalid_address"}
+```
