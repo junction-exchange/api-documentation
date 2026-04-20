@@ -1,0 +1,81 @@
+---
+title: "Quickstart"
+description: "Call the Builders API in under five minutes."
+---
+
+## 1. Get an API key
+
+Request a Builders API key via the
+[contact form](https://junction.exchange/contact?reason=builders) or email
+[team@junction.exchange](mailto:team@junction.exchange).
+
+The key is a single opaque string. Keep it server-side — do not ship it to
+browsers.
+
+## 2. Make your first request
+
+Replace `ABC123` with your referral code and `$JXN_API_KEY` with the key
+you just received.
+
+<CodeGroup>
+```bash curl
+curl https://services.junction.exchange/builders/referrals/ABC123 \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+```typescript TypeScript
+const res = await fetch(
+  'https://services.junction.exchange/builders/referrals/ABC123',
+  { headers: { 'x-api-key': process.env.JXN_API_KEY! } },
+)
+const { success, data } = await res.json()
+if (!success) throw new Error(data?.error ?? 'request failed')
+console.log(data.summary.totalCommission)
+```
+
+```python Python
+import os, requests
+
+r = requests.get(
+    "https://services.junction.exchange/builders/referrals/ABC123",
+    headers={"x-api-key": os.environ["JXN_API_KEY"]},
+    timeout=10,
+)
+r.raise_for_status()
+body = r.json()
+print(body["data"]["summary"]["totalCommission"])
+```
+</CodeGroup>
+
+## 3. Read a single referred user
+
+Pull the last 30 days of Hyperliquid activity for a specific wallet under
+your code:
+
+```bash
+curl "https://services.junction.exchange/builders/referrals/ABC123/user/0xabc…?days=30" \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+The response includes a per-asset breakdown under
+`data.summary.assetBreakdown` and individual trades under `data.trades`.
+
+## 4. Wire it into a dashboard
+
+For lightweight widgets use the summary endpoint:
+
+```bash
+curl https://services.junction.exchange/builders/referrals/ABC123/summary \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+It returns only the aggregate `{ tier1Count, totalCommission, commissionRates, … }`
+block without the full referral list, so it stays fast on dashboards that
+poll every few seconds.
+
+## 5. Handle errors and rate limits
+
+Every response includes `X-RateLimit-Limit` and `X-RateLimit-Remaining`
+headers. On `429` inspect `Retry-After`. Errors are always
+`{ success: false, error, code }` — see [Errors](/builders/errors) for the
+list of stable codes.

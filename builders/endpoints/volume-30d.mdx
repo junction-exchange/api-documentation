@@ -1,0 +1,65 @@
+---
+title: "Referrals over 30 days"
+description: "Same shape as /referrals/{code} with a rolling 30-day `period` block."
+openapi: "GET /builders/referrals/volume_30d/{code}"
+---
+
+Returns the referral list in the same shape as
+[`GET /referrals/{code}`](/builders/endpoints/list-referrals) with an
+additional `period` block describing a rolling 30-day window.
+
+<Info>
+**Today's behaviour.** Junction's referral service currently materialises
+cumulative figures only. This endpoint returns the same totals as the
+all-time view with a `period.days = 30` stamp and surfaces the limitation
+in `meta.notes`. Period-scoped aggregation is on the roadmap. For
+**true 30-day data at the asset level**, use
+[`GET /referrals/{code}/user/{address}`](/builders/endpoints/user-detail)
+which reads directly from Hyperliquid's `userFillsByTime` stream.
+</Info>
+
+## Example request
+
+```bash
+curl "https://services.junction.exchange/builders/referrals/volume_30d/ABC123" \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+## Example response
+
+```json
+{
+  "success": true,
+  "data": {
+    "referralCode": "ABC123",
+    "referralOwner": { "address": "0x…", "code": "ABC123" },
+    "window": "30d",
+    "period": {
+      "startDate": "2026-03-19T12:34:56.000Z",
+      "endDate":   "2026-04-18T12:34:56.000Z",
+      "days": 30
+    },
+    "referrals": [/* same shape as /referrals/{code} */],
+    "summary": { /* same shape */ },
+    "meta": {
+      "source": "referral-service",
+      "notes": [
+        "The Junction referral service currently materialises cumulative figures; the 30-day window returns the same totals until period-scoped aggregation ships.",
+        "Use /builders/referrals/:code/user/:address for true 30-day asset-level breakdown from Hyperliquid fills."
+      ],
+      "generatedAt": "2026-04-18T12:34:56.000Z"
+    }
+  }
+}
+```
+
+## Query parameters
+
+Same as [`GET /referrals/{code}`](/builders/endpoints/list-referrals):
+`sortBy`, `sortDirection`, `tier`.
+
+## See also
+
+- [List referrals](/builders/endpoints/list-referrals)
+- [User detail](/builders/endpoints/user-detail)
+- [Commissions](/builders/commissions)

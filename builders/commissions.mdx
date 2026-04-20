@@ -1,0 +1,62 @@
+---
+title: "Commissions"
+description: "How tier 1 / 2 / 3 commissions are computed."
+---
+
+## Tier model
+
+When a user signs up with your referral code, they become a **tier 1**
+referral. When one of *their* referrals joins, that person is a **tier 2**
+referral of yours, and so on down to **tier 3**.
+
+| Tier | Who they are | Default commission |
+| --- | --- | --- |
+| 1 | Users who signed up with **your** referral code. | **60%** of their builder fees |
+| 2 | Users who signed up with a tier-1 user's code. | **12%** |
+| 3 | Users who signed up with a tier-2 user's code. | **4%** |
+
+Rates are exposed in every response under `summary.commissionRates` so
+clients do not hard-code them. Junction operates individual partners with
+custom rates — the response always reflects the rates applied to your
+account.
+
+## Computation
+
+```
+commissionEarned = builderFees * (commissionRate / 100)
+```
+
+Where `builderFees` is the cumulative USD value of Hyperliquid builder fees
+paid by the referred user. Builder fees themselves default to:
+
+- **0.05%** of notional on Hyperliquid perps
+- **0.10%** of notional on Hyperliquid spot
+
+These are the Junction defaults; your contract may specify different
+rates.
+
+## Windows
+
+- `GET /referrals/{code}` returns **cumulative** (all-time) volume and
+  commission totals.
+- `GET /referrals/volume_30d/{code}` is shape-compatible with based.one's
+  30-day endpoint. Today it returns the cumulative snapshot with a
+  `period.days = 30` stamp; this is disclosed in `meta.notes`. The
+  **per-user** endpoint (`/user/{address}`) uses the Hyperliquid fills API
+  so its `days` window is always exact.
+
+## Data sources and freshness
+
+- Referral tree walk and cumulative totals come from Junction's referral
+  service.
+- Per-user asset breakdown and trade list come from Hyperliquid's
+  `userFillsByTime` info endpoint.
+- Tree snapshots are cached for 120 seconds on the Builders API Worker to
+  keep latency stable under burst.
+
+## Configurable rates
+
+Rates are exposed as environment variables on the Builders API Worker
+(`BUILDERS_TIER1_BPS`, `BUILDERS_TIER2_BPS`, `BUILDERS_TIER3_BPS`). Values
+are in basis points of builder fees (6000 = 60%). Contact the Junction
+team if you need a custom grid.

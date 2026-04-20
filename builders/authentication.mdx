@@ -1,0 +1,69 @@
+---
+title: "Authentication"
+description: "How Builders API keys work."
+---
+
+## Header
+
+Send your key on every request:
+
+```http
+x-api-key: jxn_live_…
+```
+
+The legacy `X-Junction-Api-Key` header is also accepted and carries the
+same key. New integrations should prefer `x-api-key`.
+
+<Warning>
+Never embed the API key in a front-end bundle or in a public repository.
+The key is server-side only. If you need a web UI that talks to the
+Builders API, proxy through your own backend.
+</Warning>
+
+## Request a key
+
+Builder API keys are issued to partners who integrate Junction via a
+builder code or a referral code. Two options:
+
+1. [Contact form](https://junction.exchange/contact?reason=builders) —
+   pick the "Builders" reason.
+2. Email [team@junction.exchange](mailto:team@junction.exchange) with your
+   referral code, product name, and expected traffic.
+
+Keys are opaque strings; rotate them by requesting a new one — old keys
+are revoked on rotation.
+
+## Rate limits
+
+All responses expose:
+
+| Header | Meaning |
+| --- | --- |
+| `X-RateLimit-Limit` | Requests allowed in the current window. |
+| `X-RateLimit-Remaining` | Requests left in the current window. |
+| `Retry-After` | Seconds to wait when the server returns `429`. |
+
+Authenticated requests bypass per-IP rate limits. Fair use is expected;
+for bursty dashboards prefer caching client-side for 30 – 120 seconds.
+
+## Which endpoints need the key?
+
+All of them:
+
+- `GET /referrals/{code}`
+- `GET /referrals/volume_30d/{code}`
+- `GET /referrals/{code}/user/{address}`
+- `GET /referrals/{code}/summary`
+
+Without a valid `x-api-key` you get a `401` with
+`{ "success": false, "error": "Invalid or missing API key", "code": "invalid_api_key" }`.
+
+## Test your key
+
+```bash
+curl -i https://services.junction.exchange/builders/referrals/ABC123 \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+A successful response is `HTTP/2 200` with `content-type: application/json`
+and a `{ "success": true, ... }` body.

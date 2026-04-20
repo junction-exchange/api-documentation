@@ -34,9 +34,16 @@
       "url": "api-reference"
     },
     {
+      "name": "Builders API",
+      "url": "builders"
+    },
+    {
       "name": "Integrations",
       "url": "integrations"
     }
+  ],
+  "openapi": [
+    "builders/openapi.json"
   ],
   "navigation": [
     {
@@ -92,6 +99,26 @@
       "group": "Endpoint Examples",
       "pages": [
         "api-reference/endpoint/graphql"
+      ]
+    },
+    {
+      "group": "Builders API",
+      "pages": [
+        "builders/overview",
+        "builders/quickstart",
+        "builders/authentication",
+        "builders/commissions",
+        "builders/errors",
+        "builders/migrate-from-based",
+        {
+          "group": "Endpoints",
+          "pages": [
+            "builders/endpoints/list-referrals",
+            "builders/endpoints/volume-30d",
+            "builders/endpoints/user-detail",
+            "builders/endpoints/summary"
+          ]
+        }
       ]
     },
     {

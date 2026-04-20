@@ -1,0 +1,314 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Junction Builders API",
+    "version": "1.0.0",
+    "summary": "Read-only referral analytics for Junction builder partners (based.one-compatible).",
+    "description": "Subset of https://junction.exchange/openapi.json filtered to the /builders/* paths. See https://junction.exchange/builders for the human reference.",
+    "contact": {
+      "name": "Junction Developer Support",
+      "email": "team@junction.exchange",
+      "url": "https://junction.exchange/contact?reason=builders"
+    }
+  },
+  "servers": [
+    { "url": "https://services.junction.exchange", "description": "Production" }
+  ],
+  "tags": [
+    { "name": "builders", "description": "Builder referral analytics (based.one-compatible)" }
+  ],
+  "security": [{ "builderApiKey": [] }],
+  "paths": {
+    "/builders/referrals/{code}": {
+      "get": {
+        "operationId": "buildersListReferrals",
+        "summary": "List all referrals (tiers 1/2/3) under a code",
+        "description": "Cumulative all-time view. Response is shape-compatible with based.one's /api/builders/referrals/[code] so existing integrations can reuse their client code by swapping the base URL.",
+        "tags": ["builders"],
+        "parameters": [
+          { "name": "code", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z0-9]{6}$" } },
+          { "name": "sortBy", "in": "query", "schema": { "type": "string", "enum": ["registrationDate", "totalTraded", "commissionEarned"] } },
+          { "name": "sortDirection", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "tier", "in": "query", "schema": { "type": "string", "enum": ["all", "tier1", "tier2", "tier3"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Referrals envelope",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersReferralsEnvelope" } } }
+          },
+          "400": { "description": "Invalid referral code", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersError" } } } },
+          "401": { "description": "Missing or invalid API key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersError" } } } },
+          "404": { "description": "Referral code not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersError" } } } },
+          "502": { "description": "Upstream referral service unavailable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersError" } } } }
+        }
+      }
+    },
+    "/builders/referrals/volume_30d/{code}": {
+      "get": {
+        "operationId": "buildersReferralsVolume30d",
+        "summary": "List referrals over a rolling 30-day window",
+        "description": "Currently returns the cumulative snapshot with a period.days = 30 stamp, pending period-scoped aggregation in the referral service. See `meta.notes`.",
+        "tags": ["builders"],
+        "parameters": [
+          { "name": "code", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z0-9]{6}$" } },
+          { "name": "sortBy", "in": "query", "schema": { "type": "string", "enum": ["registrationDate", "totalTraded", "commissionEarned"] } },
+          { "name": "sortDirection", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "tier", "in": "query", "schema": { "type": "string", "enum": ["all", "tier1", "tier2", "tier3"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Referrals envelope with period block",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersReferralsEnvelope" } } }
+          }
+        }
+      }
+    },
+    "/builders/referrals/{code}/user/{address}": {
+      "get": {
+        "operationId": "buildersReferralUser",
+        "summary": "Get detailed referral data for a specific user",
+        "description": "Returns the user's tier, cumulative stats, and a windowed Hyperliquid fills breakdown (by asset) plus individual trades.",
+        "tags": ["builders"],
+        "parameters": [
+          { "name": "code", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z0-9]{6}$" } },
+          { "name": "address", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^0x[a-fA-F0-9]{40}$" } },
+          { "name": "days", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 365, "default": 30 } },
+          { "name": "includeAllTime", "in": "query", "schema": { "type": "boolean" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "User referral detail envelope",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersUserEnvelope" } } }
+          },
+          "403": { "description": "User is not a referral under this code", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersError" } } } }
+        }
+      }
+    },
+    "/builders/referrals/{code}/summary": {
+      "get": {
+        "operationId": "buildersReferralSummary",
+        "summary": "Aggregated summary only, no entry list",
+        "description": "Lightweight endpoint for dashboards. Returns tier counts, totals, and commission rates without the full referrals list.",
+        "tags": ["builders"],
+        "parameters": [
+          { "name": "code", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Z0-9]{6}$" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary envelope",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BuildersSummaryEnvelope" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "builderApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "Builder API key issued via https://junction.exchange/builders. Same value also accepted on the `X-Junction-Api-Key` header."
+      }
+    },
+    "schemas": {
+      "BuildersReferralOwner": {
+        "type": "object",
+        "required": ["address", "code"],
+        "properties": {
+          "address": { "type": "string" },
+          "code": { "type": "string" }
+        }
+      },
+      "BuildersReferralEntry": {
+        "type": "object",
+        "required": [
+          "address",
+          "registrationDate",
+          "tier",
+          "totalTraded",
+          "builderFees",
+          "commissionEarned",
+          "commissionRate"
+        ],
+        "properties": {
+          "address": { "type": "string" },
+          "registrationDate": { "type": "string", "format": "date-time" },
+          "tier": { "type": "integer", "enum": [1, 2, 3] },
+          "totalTraded": { "type": "number", "description": "Cumulative USD volume." },
+          "builderFees": { "type": "number", "description": "Cumulative builder fees paid by this user (USD)." },
+          "commissionEarned": { "type": "number" },
+          "commissionRate": { "type": "number", "description": "Percentage, e.g. 60 = 60% of builder fees." },
+          "referreeCode": { "type": ["string", "null"] },
+          "swapXp": { "type": "number" },
+          "referralXp": { "type": "number" },
+          "totalXp": { "type": "number" }
+        }
+      },
+      "BuildersReferralSummary": {
+        "type": "object",
+        "required": ["tier1Count", "tier2Count", "tier3Count", "totalVolume", "totalCommission", "commissionRates"],
+        "properties": {
+          "tier1Count": { "type": "integer" },
+          "tier2Count": { "type": "integer" },
+          "tier3Count": { "type": "integer" },
+          "totalTier1Commission": { "type": "number" },
+          "totalTier2Commission": { "type": "number" },
+          "totalTier3Commission": { "type": "number" },
+          "totalVolume": { "type": "number" },
+          "totalCommission": { "type": "number" },
+          "commissionRates": {
+            "type": "object",
+            "properties": {
+              "tier1": { "type": "number" },
+              "tier2": { "type": "number" },
+              "tier3": { "type": "number" }
+            }
+          }
+        }
+      },
+      "BuildersReferralsEnvelope": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "data": {
+            "type": "object",
+            "required": ["referralCode", "referralOwner", "window", "referrals", "summary"],
+            "properties": {
+              "referralCode": { "type": "string" },
+              "referralOwner": { "$ref": "#/components/schemas/BuildersReferralOwner" },
+              "window": { "type": "string", "enum": ["cumulative", "30d"] },
+              "period": {
+                "type": "object",
+                "properties": {
+                  "startDate": { "type": "string", "format": "date-time" },
+                  "endDate": { "type": "string", "format": "date-time" },
+                  "days": { "type": "integer" }
+                }
+              },
+              "referrals": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/BuildersReferralEntry" }
+              },
+              "summary": { "$ref": "#/components/schemas/BuildersReferralSummary" },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "source": { "type": "string" },
+                  "notes": { "type": "array", "items": { "type": "string" } },
+                  "generatedAt": { "type": "string", "format": "date-time" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "BuildersUserEnvelope": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "data": {
+            "type": "object",
+            "required": ["referralCode", "referralOwner", "user", "period", "summary", "trades"],
+            "properties": {
+              "referralCode": { "type": "string" },
+              "referralOwner": { "$ref": "#/components/schemas/BuildersReferralOwner" },
+              "user": {
+                "type": "object",
+                "properties": {
+                  "address": { "type": "string" },
+                  "registrationDate": { "type": "string", "format": "date-time" },
+                  "tier": { "type": "integer", "enum": [1, 2, 3] },
+                  "commissionRate": { "type": "number" }
+                }
+              },
+              "period": {
+                "type": "object",
+                "properties": {
+                  "type": { "type": "string", "enum": ["rolling_days", "all_time"] },
+                  "days": { "type": "integer" },
+                  "startDate": { "type": "string", "format": "date-time" },
+                  "endDate": { "type": "string", "format": "date-time" }
+                }
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "totalVolume": { "type": "number" },
+                  "totalBuilderFees": { "type": "number" },
+                  "totalCommission": { "type": "number" },
+                  "tradeCount": { "type": "integer" },
+                  "assetBreakdown": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "volume": { "type": "number" },
+                        "builderFees": { "type": "number" },
+                        "commission": { "type": "number" },
+                        "tradeCount": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              },
+              "trades": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": { "type": "string", "enum": ["hyperliquid"] },
+                    "tradeTime": { "type": "string", "format": "date-time" },
+                    "volume": { "type": "number" },
+                    "builderFee": { "type": "number" },
+                    "commissionEarned": { "type": "number" },
+                    "coin": { "type": "string" },
+                    "side": { "type": "string", "enum": ["B", "A"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "BuildersSummaryEnvelope": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "data": {
+            "type": "object",
+            "properties": {
+              "referralCode": { "type": "string" },
+              "referralOwner": { "$ref": "#/components/schemas/BuildersReferralOwner" },
+              "summary": { "$ref": "#/components/schemas/BuildersReferralSummary" },
+              "generatedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      },
+      "BuildersError": {
+        "type": "object",
+        "required": ["success", "error", "code"],
+        "properties": {
+          "success": { "type": "boolean", "enum": [false] },
+          "error": { "type": "string" },
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_api_key",
+              "invalid_referral_code",
+              "invalid_address",
+              "referral_code_not_found",
+              "user_not_referral",
+              "upstream_unavailable",
+              "internal_error"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

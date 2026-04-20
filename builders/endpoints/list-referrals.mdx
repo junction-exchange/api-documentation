@@ -1,0 +1,109 @@
+---
+title: "List referrals"
+description: "All referrals (tier 1 / 2 / 3) under a code, cumulative."
+openapi: "GET /builders/referrals/{code}"
+---
+
+Returns every user who is a direct or indirect referral of `code`, with
+their cumulative trading volume, builder fees paid, and the commission you
+have earned. Sortable and filterable by tier.
+
+## Example request
+
+<CodeGroup>
+```bash curl
+curl "https://services.junction.exchange/builders/referrals/ABC123?sortBy=totalTraded&sortDirection=desc&tier=tier1" \
+  -H "x-api-key: $JXN_API_KEY"
+```
+
+```typescript TypeScript
+const qs = new URLSearchParams({
+  sortBy: 'totalTraded',
+  sortDirection: 'desc',
+  tier: 'tier1',
+})
+const res = await fetch(
+  `https://services.junction.exchange/builders/referrals/ABC123?${qs}`,
+  { headers: { 'x-api-key': process.env.JXN_API_KEY! } },
+)
+const body = await res.json()
+```
+
+```python Python
+import os, requests
+
+r = requests.get(
+    "https://services.junction.exchange/builders/referrals/ABC123",
+    params={"sortBy": "totalTraded", "sortDirection": "desc", "tier": "tier1"},
+    headers={"x-api-key": os.environ["JXN_API_KEY"]},
+    timeout=10,
+)
+r.raise_for_status()
+body = r.json()
+```
+</CodeGroup>
+
+## Example response
+
+```json
+{
+  "success": true,
+  "data": {
+    "referralCode": "ABC123",
+    "referralOwner": {
+      "address": "0x1234567890abcdef1234567890abcdef12345678",
+      "code": "ABC123"
+    },
+    "window": "cumulative",
+    "referrals": [
+      {
+        "address": "0xabcdef1234567890abcdef1234567890abcdef12",
+        "registrationDate": "2026-01-15T10:30:00.000Z",
+        "tier": 1,
+        "totalTraded": 15750.25,
+        "builderFees": 7.87,
+        "commissionEarned": 4.72,
+        "commissionRate": 60,
+        "referreeCode": "ABC123",
+        "swapXp": 120,
+        "referralXp": 35,
+        "totalXp": 155
+      }
+    ],
+    "summary": {
+      "tier1Count": 15,
+      "tier2Count": 8,
+      "tier3Count": 3,
+      "totalTier1Commission": 2450.75,
+      "totalTier2Commission": 245.30,
+      "totalTier3Commission": 48.15,
+      "totalVolume": 41200.12,
+      "totalCommission": 2744.20,
+      "commissionRates": { "tier1": 60, "tier2": 12, "tier3": 4 }
+    },
+    "meta": {
+      "source": "referral-service",
+      "notes": [
+        "Volume and commission figures are cumulative (all-time).",
+        "Commission rates are configurable and default to 60%/12%/4% of builder fees for tier 1/2/3."
+      ],
+      "generatedAt": "2026-04-18T12:34:56.000Z"
+    }
+  }
+}
+```
+
+## Query parameters
+
+| Name | Type | Default | Values |
+| --- | --- | --- | --- |
+| `sortBy` | string | `registrationDate` | `registrationDate`, `totalTraded`, `commissionEarned` |
+| `sortDirection` | string | `desc` | `asc`, `desc` |
+| `tier` | string | `all` | `all`, `tier1`, `tier2`, `tier3` |
+
+## See also
+
+- [30-day window](/builders/endpoints/volume-30d)
+- [User detail](/builders/endpoints/user-detail)
+- [Summary](/builders/endpoints/summary)
+- [Errors](/builders/errors)

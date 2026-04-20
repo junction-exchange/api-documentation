@@ -1,0 +1,106 @@
+---
+title: "Builders API"
+description: "Read-only REST API for partners who route users to Junction and track their referral tree, volume, and commissions."
+---
+
+The **Builders API** lets partner builders and AI agents track the referrals
+acquired through a Junction referral code. It is read-only, authenticated
+with a single `x-api-key` header, and response-compatible with
+based.one — integrations that already target based can switch to Junction
+by swapping only the base URL.
+
+## Base URL
+
+```
+https://services.junction.exchange/builders
+```
+
+## What you can do
+
+- List every user who signed up with your referral code (**tier 1**), plus
+  their downstream (**tier 2** and **tier 3**).
+- Fetch cumulative trading volume, builder fees paid, and your commission
+  earned per referred user.
+- Drill into a single referred user for an asset-level breakdown and a
+  trade list from Hyperliquid (rolling window up to 365 days).
+- Pull a lightweight aggregate summary for dashboards.
+
+## Endpoints
+
+<CardGroup cols={2}>
+  <Card title="List referrals" icon="list-tree" href="/builders/endpoints/list-referrals">
+    `GET /referrals/{code}` — all tiers, cumulative.
+  </Card>
+  <Card title="30-day window" icon="calendar-days" href="/builders/endpoints/volume-30d">
+    `GET /referrals/volume_30d/{code}` — rolling 30-day view.
+  </Card>
+  <Card title="User detail" icon="user-gear" href="/builders/endpoints/user-detail">
+    `GET /referrals/{code}/user/{address}` — per-user breakdown + trades.
+  </Card>
+  <Card title="Summary" icon="chart-simple" href="/builders/endpoints/summary">
+    `GET /referrals/{code}/summary` — aggregate only.
+  </Card>
+</CardGroup>
+
+## Response envelope
+
+Every successful response is wrapped in `{ success: true, data: ... }`.
+Errors return `{ success: false, error, code }`.
+
+```json
+{
+  "success": true,
+  "data": {
+    "referralCode": "ABC123",
+    "referralOwner": { "address": "0x…", "code": "ABC123" },
+    "window": "cumulative",
+    "referrals": [
+      {
+        "address": "0x…",
+        "registrationDate": "2026-01-15T10:30:00.000Z",
+        "tier": 1,
+        "totalTraded": 15750.25,
+        "builderFees": 7.87,
+        "commissionEarned": 4.72,
+        "commissionRate": 60
+      }
+    ],
+    "summary": { "tier1Count": 1, "totalCommission": 4.72 },
+    "meta": {
+      "source": "referral-service",
+      "notes": ["Volume and commission figures are cumulative (all-time)."],
+      "generatedAt": "2026-04-18T12:34:56.000Z"
+    }
+  }
+}
+```
+
+<Note>
+The `window` field is always `"cumulative"` on `/referrals/{code}` and
+`"30d"` on `/referrals/volume_30d/{code}`. The per-user endpoint exposes a
+`period` block with exact `startDate` / `endDate` for the window you asked
+for.
+</Note>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/builders/quickstart">
+    5-minute curl / TypeScript walkthrough.
+  </Card>
+  <Card title="Authentication" icon="key" href="/builders/authentication">
+    How API keys work and where to request one.
+  </Card>
+  <Card title="Commissions" icon="percent" href="/builders/commissions">
+    Tier 1 / 2 / 3 rates and how they are computed.
+  </Card>
+  <Card title="Errors" icon="circle-exclamation" href="/builders/errors">
+    Error codes and suggested retries.
+  </Card>
+  <Card title="Migrate from based.one" icon="right-left" href="/builders/migrate-from-based">
+    What to change in your existing client.
+  </Card>
+  <Card title="OpenAPI spec" icon="code" href="https://junction.exchange/openapi.json">
+    Full OpenAPI 3.1 document (tag `builders`).
+  </Card>
+</CardGroup>
